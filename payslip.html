@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payroll Management - Payslip</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background-color: #f0f0f0; }
+        .payslip-container { background: white; padding: 40px; border-radius: 10px; width: 800px; margin: auto; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .header { text-align: center; border-bottom: 2px solid #333; margin-bottom: 20px; }
+        .details-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; }
+        .salary-table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+        .salary-table th, .salary-table td { padding: 10px; border: 1px solid #ddd; text-align: left; }
+        .salary-table th { background-color: #f9f9f9; }
+        .total-row { font-weight: bold; background-color: #eee; }
+        .footer { margin-top: 50px; display: flex; justify-content: space-between; }
+        .no-print { margin-bottom: 20px; text-align: center; }
+        @media print { .no-print { display: none; } body { background: white; padding: 0; } .payslip-container { box-shadow: none; border: none; } }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button onclick="window.print()" style="padding: 10px 20px; background: #3498db; color: white; border: none; cursor: pointer;">Print Payslip</button>
+        <button onclick="window.history.back()" style="padding: 10px 20px; background: #95a5a6; color: white; border: none; cursor: pointer;">Back</button>
+    </div>
+
+    <div class="payslip-container" id="payslip">
+        <div class="header">
+            <h1>PAYSLIP</h1>
+            <p id="companyName">Tech Solutions Inc.</p>
+            <p id="payslipMonth">Month: January 2026</p>
+        </div>
+
+        <div class="details-grid">
+            <div>
+                <p><strong>Employee ID:</strong> <span id="empId"></span></p>
+                <p><strong>Name:</strong> <span id="empName"></span></p>
+            </div>
+            <div>
+                <p><strong>Department:</strong> <span id="dept"></span></p>
+                <p><strong>Position:</strong> <span id="pos"></span></p>
+            </div>
+        </div>
+
+        <table class="salary-table">
+            <thead>
+                <tr>
+                    <th>Description</th>
+                    <th>Earnings</th>
+                    <th>Deductions</th>
+                </tr>
+            </thead>
+            <tbody id="salaryBody">
+                <tr>
+                    <td>Basic Salary</td>
+                    <td id="basic">0.00</td>
+                    <td>-</td>
+                </tr>
+                <tr>
+                    <td>HRA</td>
+                    <td id="hra">0.00</td>
+                    <td>-</td>
+                </tr>
+                <tr>
+                    <td>Allowances</td>
+                    <td id="allowances">0.00</td>
+                    <td>-</td>
+                </tr>
+                <tr>
+                    <td>Tax</td>
+                    <td>-</td>
+                    <td id="tax">0.00</td>
+                </tr>
+                <tr>
+                    <td>Deductions</td>
+                    <td>-</td>
+                    <td id="deductions">0.00</td>
+                </tr>
+                <tr class="total-row">
+                    <td>TOTAL</td>
+                    <td id="totalEarnings">0.00</td>
+                    <td id="totalDeductions">0.00</td>
+                </tr>
+                <tr class="total-row">
+                    <td colspan="2">NET SALARY</td>
+                    <td id="netSalary">0.00</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="footer">
+            <div>_____________________<br>Employee Signature</div>
+            <div>_____________________<br>Authorized Signatory</div>
+        </div>
+    </div>
+
+    <script type="module">
+        import api from './js/api.js';
+
+        async function loadPayslip() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const payrollId = urlParams.get('id');
+            if (!payrollId) return;
+
+            try {
+                const payrollRecords = await api.getPayroll();
+                const p = payrollRecords.find(item => item.id == payrollId);
+                
+                if (p) {
+                    document.getElementById('payslipMonth').innerText = `Month: ${p.month}`;
+                    document.getElementById('empId').innerText = p.employee.id;
+                    document.getElementById('empName').innerText = p.employee.name;
+                    document.getElementById('dept').innerText = p.employee.department;
+                    document.getElementById('pos').innerText = p.employee.position;
+                    
+                    document.getElementById('basic').innerText = '₹' + p.basicSalary.toFixed(2);
+                    document.getElementById('hra').innerText = '₹' + p.hra.toFixed(2);
+                    document.getElementById('allowances').innerText = '₹' + p.allowances.toFixed(2);
+                    document.getElementById('tax').innerText = '₹' + p.tax.toFixed(2);
+                    document.getElementById('deductions').innerText = '₹' + p.deductions.toFixed(2);
+                    
+                    const totalEarnings = p.basicSalary + p.hra + p.allowances;
+                    const totalDeductions = p.tax + p.deductions;
+                    
+                    document.getElementById('totalEarnings').innerText = '₹' + totalEarnings.toFixed(2);
+                    document.getElementById('totalDeductions').innerText = '₹' + totalDeductions.toFixed(2);
+                    document.getElementById('netSalary').innerText = '₹' + p.netSalary.toFixed(2);
+                }
+            } catch (error) {
+                console.error('Error loading payslip:', error);
+            }
+        }
+
+        loadPayslip();
+    </script>
+</body>
+</html>

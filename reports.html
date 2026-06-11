@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payroll Management - Reports</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="wrapper">
+        <aside class="sidebar">
+            <h2>Payroll System</h2>
+            <nav>
+                <ul>
+                    <li><a href="dashboard.html">Dashboard</a></li>
+                    <li><a href="employees.html">Employee Management</a></li>
+                    <li><a href="payroll.html">Payroll Processing</a></li>
+                    <li><a href="reports.html" class="active">Reports</a></li>
+                    <li><a href="#" id="logout">Logout</a></li>
+                </ul>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header>
+                <h1>Reports</h1>
+            </header>
+
+            <div class="table-container mb-1">
+                <h2>Monthly Report</h2>
+                <div class="form-group" style="display: flex; gap: 1rem; align-items: center;">
+                    <label>Select Month</label>
+                    <input type="month" id="reportMonth" style="width: 200px;">
+                    <button class="btn btn-small" id="generateReportBtn">Generate Report</button>
+                </div>
+                <table id="reportTable">
+                    <thead>
+                        <tr>
+                            <th>Employee ID</th>
+                            <th>Name</th>
+                            <th>Month</th>
+                            <th>Basic</th>
+                            <th>Net Salary</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportTableBody">
+                        <!-- Data populated here -->
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <script type="module">
+        import api from './js/api.js';
+
+        if (!localStorage.getItem('user')) {
+            window.location.href = 'index.html';
+        }
+
+        const logoutBtn = document.getElementById('logout');
+        logoutBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            localStorage.removeItem('user');
+            window.location.href = 'index.html';
+        });
+
+        const reportMonthInput = document.getElementById('reportMonth');
+        const generateReportBtn = document.getElementById('generateReportBtn');
+        const reportTableBody = document.getElementById('reportTableBody');
+
+        generateReportBtn.onclick = async () => {
+            const month = reportMonthInput.value;
+            if (!month) {
+                alert('Please select a month');
+                return;
+            }
+            try {
+                const report = await api.getMonthlyReport(month);
+                reportTableBody.innerHTML = report.map(p => `
+                    <tr>
+                        <td>${p.employee.id}</td>
+                        <td>${p.employee.name}</td>
+                        <td>${p.month}</td>
+                        <td>₹${p.basicSalary.toFixed(2)}</td>
+                        <td>₹${p.netSalary.toFixed(2)}</td>
+                        <td class="${p.status === 'PAID' ? 'text-success' : 'text-danger'}">${p.status}</td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading report:', error);
+            }
+        };
+
+        // Default to current month
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        reportMonthInput.value = `${year}-${month}`;
+    </script>
+</body>
+</html>

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payroll System - My Dashboard</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="wrapper">
+        <aside class="sidebar">
+            <h2>Payroll System</h2>
+            <nav>
+                <ul>
+                    <li><a href="employee-dashboard.html" class="active">My Dashboard</a></li>
+                    <li><a href="#" id="logout">Logout</a></li>
+                </ul>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header>
+                <h1>My Dashboard</h1>
+                <div class="user-info" id="welcomeMsg">Welcome</div>
+            </header>
+
+            <!-- Stats -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>Basic Salary</h3>
+                    <div class="value" id="statBasic">—</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Department</h3>
+                    <div class="value" style="font-size:1.2rem;" id="statDept">—</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Paid Records</h3>
+                    <div class="value text-success" id="statPaid">—</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Unpaid Records</h3>
+                    <div class="value text-danger" id="statUnpaid">—</div>
+                </div>
+            </div>
+
+            <!-- Employee Details -->
+            <div class="table-container mb-1">
+                <h2 style="margin-bottom:1rem;">My Details</h2>
+                <table>
+                    <tbody id="detailsBody">
+                        <tr><td style="width:200px; color:#7f8c8d;">Employee ID</td><td id="dId">—</td></tr>
+                        <tr><td style="color:#7f8c8d;">Name</td><td id="dName">—</td></tr>
+                        <tr><td style="color:#7f8c8d;">Position</td><td id="dPos">—</td></tr>
+                        <tr><td style="color:#7f8c8d;">Department</td><td id="dDept">—</td></tr>
+                        <tr><td style="color:#7f8c8d;">Basic Salary</td><td id="dSalary">—</td></tr>
+                        <tr><td style="color:#7f8c8d;">Username</td><td id="dUser">—</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Salary History -->
+            <div class="table-container">
+                <h2 style="margin-bottom:1rem;">My Salary History</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th>Basic Salary</th>
+                            <th>HRA</th>
+                            <th>Allowances</th>
+                            <th>Deductions</th>
+                            <th>Tax</th>
+                            <th>Net Salary</th>
+                            <th>Status</th>
+                            <th>Payslip</th>
+                        </tr>
+                    </thead>
+                    <tbody id="salaryHistoryBody">
+                        <tr><td colspan="9" style="text-align:center; color:#7f8c8d;">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <script type="module">
+        import api from './js/api.js';
+
+        const userStr = localStorage.getItem('user');
+        if (!userStr) { window.location.href = 'index.html'; }
+        const user = JSON.parse(userStr);
+        if (user.role !== 'EMPLOYEE') { window.location.href = 'index.html'; }
+
+        document.getElementById('logout').addEventListener('click', (e) => {
+            e.preventDefault();
+            localStorage.removeItem('user');
+            window.location.href = 'employee-login.html';
+        });
+
+        const inr = v => '₹' + Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+        async function load() {
+            try {
+                const empId = user.employeeId || user.id;
+                const [employees, history] = await Promise.all([
+                    api.getEmployees(),
+                    api.getEmployeeHistory(empId)
+                ]);
+
+                const emp = employees.find(e => e.id == empId);
+                if (emp) {
+                    document.getElementById('welcomeMsg').textContent = 'Welcome, ' + emp.name;
+                    document.getElementById('statBasic').textContent = inr(emp.basicSalary);
+                    document.getElementById('statDept').textContent = emp.department;
+                    document.getElementById('dId').textContent = emp.id;
+                    document.getElementById('dName').textContent = emp.name;
+                    document.getElementById('dPos').textContent = emp.position;
+                    document.getElementById('dDept').textContent = emp.department;
+                    document.getElementById('dSalary').textContent = inr(emp.basicSalary);
+                    document.getElementById('dUser').textContent = emp.username;
+                }
+
+                const paid   = history.filter(p => p.status === 'PAID').length;
+                const unpaid = history.filter(p => p.status === 'UNPAID').length;
+                document.getElementById('statPaid').textContent = paid;
+                document.getElementById('statUnpaid').textContent = unpaid;
+
+                const body = document.getElementById('salaryHistoryBody');
+                if (!history.length) {
+                    body.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#7f8c8d;">No records found.</td></tr>';
+                    return;
+                }
+
+                body.innerHTML = [...history].reverse().map(p => `
+                    <tr>
+                        <td>${p.month}</td>
+                        <td>${inr(p.basicSalary)}</td>
+                        <td>${inr(p.hra)}</td>
+                        <td>${inr(p.allowances)}</td>
+                        <td class="text-danger">${inr(p.deductions)}</td>
+                        <td class="text-danger">${inr(p.tax)}</td>
+                        <td><strong>${inr(p.netSalary)}</strong></td>
+                        <td class="${p.status === 'PAID' ? 'text-success' : 'text-danger'}">${p.status}</td>
+                        <td><button class="btn btn-small" onclick="window.location.href='payslip.html?id=${p.id}'">View</button></td>
+                    </tr>
+                `).join('');
+
+            } catch (err) {
+                document.getElementById('salaryHistoryBody').innerHTML =
+                    '<tr><td colspan="9" style="text-align:center;color:#e74c3c;">Failed to load data. Is the backend running?</td></tr>';
+            }
+        }
+
+        load();
+    </script>
+</body>
+</html>

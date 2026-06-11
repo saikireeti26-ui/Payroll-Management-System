@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payroll Management - Payroll Processing</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="wrapper">
+        <aside class="sidebar">
+            <h2>Payroll System</h2>
+            <nav>
+                <ul>
+                    <li><a href="dashboard.html">Dashboard</a></li>
+                    <li><a href="employees.html">Employee Management</a></li>
+                    <li><a href="payroll.html" class="active">Payroll Processing</a></li>
+                    <li><a href="reports.html">Reports</a></li>
+                    <li><a href="#" id="logout">Logout</a></li>
+                </ul>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header>
+                <h1>Payroll Processing</h1>
+                <button class="btn btn-small" id="processPayrollBtn">Process Payroll</button>
+            </header>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Employee</th>
+                            <th>Month</th>
+                            <th>Net Salary</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="payrollTableBody">
+                        <!-- Data populated here -->
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- Process Payroll Modal -->
+    <div id="payrollModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Process Payroll</h2>
+                <span class="close" id="closeModal">&times;</span>
+            </div>
+            <form id="payrollForm">
+                <div class="form-group">
+                    <label>Select Employee</label>
+                    <select id="employeeSelect" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Select Month</label>
+                    <input type="month" id="month" required>
+                </div>
+                <div class="form-group">
+                    <label>HRA</label>
+                    <input type="number" id="hra" value="0" required>
+                </div>
+                <div class="form-group">
+                    <label>Allowances</label>
+                    <input type="number" id="allowances" value="0" required>
+                </div>
+                <div class="form-group">
+                    <label>Deductions</label>
+                    <input type="number" id="deductions" value="0" required>
+                </div>
+                <div class="form-group">
+                    <label>Tax</label>
+                    <input type="number" id="tax" value="0" required>
+                </div>
+                <div class="mt-1">
+                    <strong>Net Salary: </strong><span id="calculatedNetSalary">0.00</span>
+                </div>
+                <button type="submit" class="btn mt-1">Calculate & Save</button>
+            </form>
+        </div>
+    </div>
+
+    <script type="module">
+        import api from './js/api.js';
+
+        if (!localStorage.getItem('user')) {
+            window.location.href = 'index.html';
+        }
+
+        const logoutBtn = document.getElementById('logout');
+        logoutBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            localStorage.removeItem('user');
+            window.location.href = 'index.html';
+        });
+
+        const modal = document.getElementById('payrollModal');
+        const processBtn = document.getElementById('processPayrollBtn');
+        const closeBtn = document.getElementById('closeModal');
+        const form = document.getElementById('payrollForm');
+        const employeeSelect = document.getElementById('employeeSelect');
+
+        processBtn.onclick = async () => {
+            const employees = await api.getEmployees();
+            employeeSelect.innerHTML = employees.map(emp => `<option value="${emp.id}" data-basic="${emp.basicSalary}">${emp.name}</option>`).join('');
+            modal.style.display = 'block';
+            updateNetSalary();
+        };
+
+        closeBtn.onclick = () => modal.style.display = 'none';
+
+        function updateNetSalary() {
+            const basic = parseFloat(employeeSelect.selectedOptions[0]?.getAttribute('data-basic') || 0);
+            const hra = parseFloat(document.getElementById('hra').value || 0);
+            const allowances = parseFloat(document.getElementById('allowances').value || 0);
+            const deductions = parseFloat(document.getElementById('deductions').value || 0);
+            const tax = parseFloat(document.getElementById('tax').value || 0);
+            const net = basic + hra + allowances - deductions - tax;
+            document.getElementById('calculatedNetSalary').innerText = '₹' + net.toFixed(2);
+        }
+
+        ['hra', 'allowances', 'deductions', 'tax', 'employeeSelect'].forEach(id => {
+            document.getElementById(id).onchange = updateNetSalary;
+            document.getElementById(id).onkeyup = updateNetSalary;
+        });
+
+        async function loadPayroll() {
+            const payroll = await api.getPayroll();
+            const body = document.getElementById('payrollTableBody');
+            body.innerHTML = payroll.map(p => `
+                <tr>
+                    <td>${p.employee.name}</td>
+                    <td>${p.month}</td>
+                    <td>₹${p.netSalary.toFixed(2)}</td>
+                    <td class="${p.status === 'PAID' ? 'text-success' : 'text-danger'}">${p.status}</td>
+                    <td>
+                        ${p.status === 'UNPAID' ? `<button class="btn btn-small btn-success mark-paid-btn" data-id="${p.id}">Mark Paid</button>` : ''}
+                        <button class="btn btn-small payslip-btn" data-id="${p.id}">View Payslip</button>
+                    </td>
+                </tr>
+            `).join('');
+
+            document.querySelectorAll('.mark-paid-btn').forEach(btn => {
+                btn.onclick = async () => {
+                    const id = btn.getAttribute('data-id');
+                    await api.updatePayrollStatus(id, 'PAID');
+                    loadPayroll();
+                };
+            });
+
+            document.querySelectorAll('.payslip-btn').forEach(btn => {
+                btn.onclick = () => {
+                    const id = btn.getAttribute('data-id');
+                    window.location.href = `payslip.html?id=${id}`;
+                };
+            });
+        }
+
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            const payrollRequest = {
+                employeeId: parseInt(employeeSelect.value),
+                month: document.getElementById('month').value,
+                hra: parseFloat(document.getElementById('hra').value),
+                allowances: parseFloat(document.getElementById('allowances').value),
+                deductions: parseFloat(document.getElementById('deductions').value),
+                tax: parseFloat(document.getElementById('tax').value)
+            };
+            await api.createPayroll(payrollRequest);
+            modal.style.display = 'none';
+            loadPayroll();
+        };
+
+        loadPayroll();
+    </script>
+</body>
+</html>
